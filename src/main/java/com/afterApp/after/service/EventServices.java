@@ -84,13 +84,20 @@ public class EventServices {
         return userAccess.getUser();
     }
 
+    private Users extractUserForUpdate(String authorization){
+        Users user = extractUser(authorization);
+        return userRepository.findByIdForUpdate(user.getId())
+                .orElseThrow(() -> new NotFoundException("User not found"));
+    }
+
     @Caching(evict = {
             @CacheEvict(value = "eventsByStyle", allEntries = true),
             @CacheEvict(value = "eventsByType", allEntries = true),
             @CacheEvict(value = "eventsByTypeStyle", allEntries = true)
     })
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public EventResponseDTO createEvent(CreateEventDTO dto, String authorization){
-        Users host = extractUser(authorization);
+        Users host = extractUserForUpdate(authorization);
 
         Events e = EventMapper.fromDto(dto);
 
@@ -108,7 +115,7 @@ public class EventServices {
     })
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public EventResponseDTO joinEvent(String authorization, Long id){
-        Users requester = extractUser(authorization);
+        Users requester = extractUserForUpdate(authorization);
 
         Events e = eventLoader.getEventForUpdate(id);
 
@@ -139,7 +146,7 @@ public class EventServices {
     })
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public EventResponseDTO leaveEvent(String authorization, Long id){
-        Users requester = extractUser(authorization);
+        Users requester = extractUserForUpdate(authorization);
 
         Events e = eventLoader.getEventForUpdate(id);
 
@@ -169,14 +176,16 @@ public class EventServices {
     public EventResponseDTO kickUser(String authorization, Long eventId, Long userId) {
         Users requester = extractUser(authorization);
 
-        Events e = eventLoader.getEventForUpdate(eventId);
+        Events visibleEvent = eventLoader.getEventById(eventId);
 
-        if(!e.getHost().getId().equals(requester.getId())){
+        if(!visibleEvent.getHost().getId().equals(requester.getId())){
             throw new UnauthorizedException("Only host can delete Users");
         }
 
-        Users userToKick = userRepository.findById(userId)
+        Users userToKick = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> new NotFoundException("User not found"));
+
+        Events e = eventLoader.getEventForUpdate(eventId);
 
         if(e.getHost().getId().equals(userToKick.getId())){
             throw new BadRequestException("Host can not be kicked");
@@ -204,14 +213,16 @@ public class EventServices {
     public EventResponseDTO inviteUser(String authorization, Long eventId, Long userId){
         Users requester = extractUser(authorization);
 
-        Events e = eventLoader.getEventForUpdate(eventId);
+        Events visibleEvent = eventLoader.getEventById(eventId);
 
-        if(!e.getHost().getId().equals(requester.getId())){
+        if(!visibleEvent.getHost().getId().equals(requester.getId())){
             throw new UnauthorizedException("Only host can invite Users");
         }
 
-        Users userToInvite = userRepository.findById(userId)
+        Users userToInvite = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> new NotFoundException("User not found"));
+
+        Events e = eventLoader.getEventForUpdate(eventId);
 
         boolean isInEvent = e.getUsers().stream()
                 .anyMatch(u -> u.getId().equals(userToInvite.getId()));

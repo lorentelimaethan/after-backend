@@ -26,6 +26,10 @@ public class UserLoader {
         return userRepository.findById(id).orElseThrow(() -> new NotFoundException("User not found"));
     }
 
+    public Users findByIdForUpdate(Long id){
+        return userRepository.findByIdForUpdate(id).orElseThrow(() -> new NotFoundException("User not found"));
+    }
+
     public Users saveUser(Users u){
         return userRepository.save(u);
     }

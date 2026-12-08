@@ -210,7 +210,7 @@ class UserServicesTest {
         // so the test needs an active transaction synchronization
         TransactionSynchronizationManager.initSynchronization();
         loggedInAs(user);
-        when(userLoader.findById(1L)).thenReturn(user);
+        when(userLoader.findByIdForUpdate(1L)).thenReturn(user);
         when(eventLoader.findAttendedByUserId(1L)).thenReturn(List.of());
         when(eventLoader.findHostedByUserId(1L)).thenReturn(List.of());
 
@@ -224,10 +224,14 @@ class UserServicesTest {
         TransactionSynchronizationManager.initSynchronization();
         loggedInAs(user);
         Events attended = new Events();
+        attended.setId(10L);
+        attended.setHost(new Users());
+        attended.getHost().setId(2L);
         attended.getUsers().add(user);
-        when(userLoader.findById(1L)).thenReturn(user);
+        when(userLoader.findByIdForUpdate(1L)).thenReturn(user);
         when(eventLoader.findAttendedByUserId(1L)).thenReturn(List.of(attended));
         when(eventLoader.findHostedByUserId(1L)).thenReturn(List.of());
+        when(eventLoader.findEventForUpdate(10L)).thenReturn(java.util.Optional.of(attended));
 
         userServices.deleteUser(1L, TOKEN);
 
@@ -240,9 +244,12 @@ class UserServicesTest {
         TransactionSynchronizationManager.initSynchronization();
         loggedInAs(user);
         Events hosted = new Events();
-        when(userLoader.findById(1L)).thenReturn(user);
+        hosted.setId(10L);
+        hosted.setHost(user);
+        when(userLoader.findByIdForUpdate(1L)).thenReturn(user);
         when(eventLoader.findAttendedByUserId(1L)).thenReturn(List.of());
         when(eventLoader.findHostedByUserId(1L)).thenReturn(List.of(hosted));
+        when(eventLoader.findEventForUpdate(10L)).thenReturn(java.util.Optional.of(hosted));
 
         userServices.deleteUser(1L, TOKEN);
 

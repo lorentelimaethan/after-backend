@@ -120,7 +120,7 @@ class EventServicesTest {
 
     @Test
     void shouldCreateEventWithLoggedUserAsHost() {
-        loggedInAs(host);
+        loggedInAsForUpdate(host);
         // saveEvent returns the same event it receives
         when(eventLoader.saveEvent(any(Events.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -135,7 +135,7 @@ class EventServicesTest {
 
     @Test
     void shouldJoinEvent() {
-        loggedInAs(guest);
+        loggedInAsForUpdate(guest);
         Events event = event(10);
         when(eventLoader.getEventForUpdate(10L)).thenReturn(event);
         when(eventLoader.saveEvent(event)).thenReturn(event);
@@ -148,7 +148,7 @@ class EventServicesTest {
 
     @Test
     void shouldJoinEventWhenOnlyOnePlaceIsLeft() {
-        loggedInAs(guest);
+        loggedInAsForUpdate(guest);
         Events event = event(2, user(3L, "attendee"));
         when(eventLoader.getEventForUpdate(10L)).thenReturn(event);
         when(eventLoader.saveEvent(event)).thenReturn(event);
@@ -160,7 +160,7 @@ class EventServicesTest {
 
     @Test
     void shouldThrowWhenHostJoinsOwnEvent() {
-        loggedInAs(host);
+        loggedInAsForUpdate(host);
         when(eventLoader.getEventForUpdate(10L)).thenReturn(event(10));
 
         BadRequestException exception = assertThrows(BadRequestException.class,
@@ -172,7 +172,7 @@ class EventServicesTest {
 
     @Test
     void shouldThrowWhenEventIsFull() {
-        loggedInAs(guest);
+        loggedInAsForUpdate(guest);
         when(eventLoader.getEventForUpdate(10L)).thenReturn(event(1, user(3L, "attendee")));
 
         BadRequestException exception = assertThrows(BadRequestException.class,
@@ -184,7 +184,7 @@ class EventServicesTest {
 
     @Test
     void shouldThrowWhenUserAlreadyJoined() {
-        loggedInAs(guest);
+        loggedInAsForUpdate(guest);
         when(eventLoader.getEventForUpdate(10L)).thenReturn(event(10, guest));
 
         BadRequestException exception = assertThrows(BadRequestException.class,
@@ -196,7 +196,7 @@ class EventServicesTest {
 
     @Test
     void shouldThrowWhenJoiningEventThatDoesNotExist() {
-        loggedInAs(guest);
+        loggedInAsForUpdate(guest);
         when(eventLoader.getEventForUpdate(99L)).thenThrow(new NotFoundException("Event not Found"));
 
         assertThrows(NotFoundException.class, () -> eventServices.joinEvent(TOKEN, 99L));
@@ -206,7 +206,7 @@ class EventServicesTest {
 
     @Test
     void shouldLeaveEvent() {
-        loggedInAs(guest);
+        loggedInAsForUpdate(guest);
         Events event = event(10, guest);
         when(eventLoader.getEventForUpdate(10L)).thenReturn(event);
         when(eventLoader.saveEvent(event)).thenReturn(event);
@@ -219,7 +219,7 @@ class EventServicesTest {
 
     @Test
     void shouldThrowWhenHostLeavesOwnEvent() {
-        loggedInAs(host);
+        loggedInAsForUpdate(host);
         when(eventLoader.getEventForUpdate(10L)).thenReturn(event(10));
 
         BadRequestException exception = assertThrows(BadRequestException.class,
@@ -231,7 +231,7 @@ class EventServicesTest {
 
     @Test
     void shouldThrowWhenLeavingEventNotJoined() {
-        loggedInAs(guest);
+        loggedInAsForUpdate(guest);
         when(eventLoader.getEventForUpdate(10L)).thenReturn(event(10));
 
         NotFoundException exception = assertThrows(NotFoundException.class,
@@ -247,8 +247,9 @@ class EventServicesTest {
     void shouldInviteUser() {
         loggedInAs(host);
         Events event = event(10);
+        when(eventLoader.getEventById(10L)).thenReturn(event);
         when(eventLoader.getEventForUpdate(10L)).thenReturn(event);
-        when(userRepository.findById(2L)).thenReturn(Optional.of(guest));
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(guest));
         when(eventLoader.saveEvent(event)).thenReturn(event);
 
         EventResponseDTO result = eventServices.inviteUser(TOKEN, 10L, 2L);
@@ -260,7 +261,7 @@ class EventServicesTest {
     @Test
     void shouldThrowWhenNonHostInvites() {
         loggedInAs(guest);
-        when(eventLoader.getEventForUpdate(10L)).thenReturn(event(10));
+        when(eventLoader.getEventById(10L)).thenReturn(event(10));
 
         UnauthorizedException exception = assertThrows(UnauthorizedException.class,
                 () -> eventServices.inviteUser(TOKEN, 10L, 3L));
@@ -272,8 +273,9 @@ class EventServicesTest {
     @Test
     void shouldThrowWhenInvitedUserIsAlreadyAttending() {
         loggedInAs(host);
+        when(eventLoader.getEventById(10L)).thenReturn(event(10, guest));
         when(eventLoader.getEventForUpdate(10L)).thenReturn(event(10, guest));
-        when(userRepository.findById(2L)).thenReturn(Optional.of(guest));
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(guest));
 
         BadRequestException exception = assertThrows(BadRequestException.class,
                 () -> eventServices.inviteUser(TOKEN, 10L, 2L));
@@ -285,8 +287,9 @@ class EventServicesTest {
     @Test
     void shouldThrowWhenHostInvitesThemselves() {
         loggedInAs(host);
+        when(eventLoader.getEventById(10L)).thenReturn(event(10));
         when(eventLoader.getEventForUpdate(10L)).thenReturn(event(10));
-        when(userRepository.findById(1L)).thenReturn(Optional.of(host));
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(host));
 
         BadRequestException exception = assertThrows(BadRequestException.class,
                 () -> eventServices.inviteUser(TOKEN, 10L, 1L));
@@ -298,8 +301,9 @@ class EventServicesTest {
     @Test
     void shouldThrowWhenInvitingToFullEvent() {
         loggedInAs(host);
+        when(eventLoader.getEventById(10L)).thenReturn(event(1, user(3L, "attendee")));
         when(eventLoader.getEventForUpdate(10L)).thenReturn(event(1, user(3L, "attendee")));
-        when(userRepository.findById(2L)).thenReturn(Optional.of(guest));
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(guest));
 
         BadRequestException exception = assertThrows(BadRequestException.class,
                 () -> eventServices.inviteUser(TOKEN, 10L, 2L));
@@ -311,8 +315,8 @@ class EventServicesTest {
     @Test
     void shouldThrowWhenInvitedUserDoesNotExist() {
         loggedInAs(host);
-        when(eventLoader.getEventForUpdate(10L)).thenReturn(event(10));
-        when(userRepository.findById(99L)).thenReturn(Optional.empty());
+        when(eventLoader.getEventById(10L)).thenReturn(event(10));
+        when(userRepository.findByIdForUpdate(99L)).thenReturn(Optional.empty());
 
         assertThrows(NotFoundException.class, () -> eventServices.inviteUser(TOKEN, 10L, 99L));
     }
@@ -323,8 +327,9 @@ class EventServicesTest {
     void shouldKickUser() {
         loggedInAs(host);
         Events event = event(10, guest);
+        when(eventLoader.getEventById(10L)).thenReturn(event);
         when(eventLoader.getEventForUpdate(10L)).thenReturn(event);
-        when(userRepository.findById(2L)).thenReturn(Optional.of(guest));
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(guest));
         when(eventLoader.saveEvent(event)).thenReturn(event);
 
         EventResponseDTO result = eventServices.kickUser(TOKEN, 10L, 2L);
@@ -336,7 +341,7 @@ class EventServicesTest {
     @Test
     void shouldThrowWhenNonHostKicks() {
         loggedInAs(guest);
-        when(eventLoader.getEventForUpdate(10L)).thenReturn(event(10));
+        when(eventLoader.getEventById(10L)).thenReturn(event(10));
 
         UnauthorizedException exception = assertThrows(UnauthorizedException.class,
                 () -> eventServices.kickUser(TOKEN, 10L, 3L));
@@ -348,8 +353,9 @@ class EventServicesTest {
     @Test
     void shouldThrowWhenKickingHost() {
         loggedInAs(host);
+        when(eventLoader.getEventById(10L)).thenReturn(event(10));
         when(eventLoader.getEventForUpdate(10L)).thenReturn(event(10));
-        when(userRepository.findById(1L)).thenReturn(Optional.of(host));
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(host));
 
         BadRequestException exception = assertThrows(BadRequestException.class,
                 () -> eventServices.kickUser(TOKEN, 10L, 1L));
@@ -361,8 +367,9 @@ class EventServicesTest {
     @Test
     void shouldThrowWhenKickedUserIsNotAttending() {
         loggedInAs(host);
+        when(eventLoader.getEventById(10L)).thenReturn(event(10));
         when(eventLoader.getEventForUpdate(10L)).thenReturn(event(10));
-        when(userRepository.findById(2L)).thenReturn(Optional.of(guest));
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(guest));
 
         NotFoundException exception = assertThrows(NotFoundException.class,
                 () -> eventServices.kickUser(TOKEN, 10L, 2L));
@@ -374,8 +381,8 @@ class EventServicesTest {
     @Test
     void shouldThrowWhenKickedUserDoesNotExist() {
         loggedInAs(host);
-        when(eventLoader.getEventForUpdate(10L)).thenReturn(event(10));
-        when(userRepository.findById(99L)).thenReturn(Optional.empty());
+        when(eventLoader.getEventById(10L)).thenReturn(event(10));
+        when(userRepository.findByIdForUpdate(99L)).thenReturn(Optional.empty());
 
         assertThrows(NotFoundException.class, () -> eventServices.kickUser(TOKEN, 10L, 99L));
     }
@@ -464,6 +471,11 @@ class EventServicesTest {
     }
 
     // ---------- helpers ----------
+
+    private void loggedInAsForUpdate(Users user) {
+        loggedInAs(user);
+        when(userRepository.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
+    }
 
     private void loggedInAs(Users user) {
         UserAccess access = new UserAccess();
