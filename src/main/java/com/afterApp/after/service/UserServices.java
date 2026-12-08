@@ -20,11 +20,14 @@ import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.TreeSet;
 
 import static com.afterApp.after.mappers.UserMapper.*;
 
@@ -129,7 +132,7 @@ public class UserServices {
     }
 
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void deleteUser(Long id, String authorization){
         Users requester = extractUser(authorization);
 
@@ -137,14 +140,24 @@ public class UserServices {
             throw new UnauthorizedException("You can only delete your own profile");
         }
 
-        Users target = userLoader.findById(id);
+        Users target = userLoader.findByIdForUpdate(id);
 
-        List<Events> attendedEvents = eventLoader.findAttendedByUserId(target.getId());
-        List<Events> hostedEvents = eventLoader.findHostedByUserId(target.getId());
+        TreeSet<Long> eventIds = new TreeSet<>();
+        eventLoader.findAttendedByUserId(id).forEach(event -> eventIds.add(event.getId()));
+        eventLoader.findHostedByUserId(id).forEach(event -> eventIds.add(event.getId()));
 
-        for(Events event : attendedEvents){
-            event.getUsers().removeIf(attendee ->
-                    target.getId().equals(attendee.getId()));
+        List<Events> attendedEvents = new ArrayList<>();
+        List<Events> hostedEvents = new ArrayList<>();
+
+        for (Long eventId : eventIds) {
+            eventLoader.findEventForUpdate(eventId).ifPresent(event -> {
+                if (event.getHost().getId().equals(id)) {
+                    hostedEvents.add(event);
+                } else {
+                    event.getUsers().removeIf(attendee -> id.equals(attendee.getId()));
+                    attendedEvents.add(event);
+                }
+            });
         }
 
         eventLoader.saveAllAndFlush(attendedEvents);

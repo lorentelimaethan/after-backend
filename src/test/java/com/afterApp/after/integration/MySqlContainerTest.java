@@ -199,6 +199,40 @@ class MySqlContainerTest extends HttpTestBase {
         assertTrue(userRepository.existsById(guestId));
     }
 
+    @Test
+    void shouldDeleteAccountWhenJoinHappensAtTheSameTime() throws Exception {
+        createUser("host");
+        Long guestId = createUser("guest").getId();
+        Long eventId = createEvent(tokenFor("host"), "Party", 3);
+        String guestToken = tokenFor("guest");
+
+        List<Integer> statuses = sendAtTheSameTime(List.of(
+                () -> deleteAccount(guestId, guestToken),
+                () -> join(eventId, "guest")));
+
+        assertEquals(204, statuses.get(0));
+        assertTrue(List.of(200, 401, 404).contains(statuses.get(1)));
+        assertFalse(userRepository.existsById(guestId));
+        assertTrue(eventRepository.findDistinctByUsers_Id(guestId).isEmpty());
+    }
+
+    @Test
+    void shouldDeleteAccountWhenInvitationHappensAtTheSameTime() throws Exception {
+        createUser("host", "PREMIUM");
+        Long guestId = createUser("guest").getId();
+        Long eventId = createEvent(tokenFor("host"), "Party", 3);
+        String guestToken = tokenFor("guest");
+
+        List<Integer> statuses = sendAtTheSameTime(List.of(
+                () -> deleteAccount(guestId, guestToken),
+                () -> invite(eventId, guestId)));
+
+        assertEquals(204, statuses.get(0));
+        assertTrue(List.of(200, 404).contains(statuses.get(1)));
+        assertFalse(userRepository.existsById(guestId));
+        assertTrue(eventRepository.findDistinctByUsers_Id(guestId).isEmpty());
+    }
+
     // ---------- helpers ----------
 
     /** Runs every request in its own thread at the same time and returns the HTTP status codes in order. */
@@ -261,6 +295,12 @@ class MySqlContainerTest extends HttpTestBase {
     private int deleteEvent(Long eventId) throws Exception {
         return mockMvc.perform(delete("/after/v1/events/{id}", eventId)
                         .header("Authorization", tokenFor("host")))
+                .andReturn().getResponse().getStatus();
+    }
+
+    private int deleteAccount(Long userId, String token) throws Exception {
+        return mockMvc.perform(delete("/after/v1/users/{id}", userId)
+                        .header("Authorization", token))
                 .andReturn().getResponse().getStatus();
     }
 }

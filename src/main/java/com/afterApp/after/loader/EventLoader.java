@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Optional;
 
 @Component
 public class EventLoader {
@@ -62,5 +63,9 @@ public class EventLoader {
 
     public Events getEventForUpdate(Long id){
        return eventRepository.findByIdForUpdate(id).orElseThrow(() -> new NotFoundException("Event not Found"));
+    }
+
+    public Optional<Events> findEventForUpdate(Long id){
+        return eventRepository.findByIdForUpdate(id);
     }
 }
